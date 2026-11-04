@@ -5,7 +5,7 @@
 //
 // Core functions are environment-agnostic (deps: fetchJson, jsPDF, reportFonts, assets) for Node testing.
 
-import { resolveLayers } from "./renderer.js?v=20261022162726";
+import { resolveLayers } from "./renderer.js?v=20261103203621";
 
 export const CHECKS = [
   { key: "dcs", label: "DCS scores reported", field: /^DCS_SCORE$/i },
@@ -41,17 +41,28 @@ export async function checkMap(deps, sharing, webmapId, onStatus = () => {}) {
     const row = { title: L.title, url: L.url, total, oidField: L.oidField, keyField, checks: {} };
     for (const c of CHECKS) {
       if (c.key === "images") {
-        if (!L.hasAttachments) { row.checks.images = { applies: false }; continue; }
-        const withPhotos = new Set(), batches = [];
-        for (let i = 0; i < oids.length; i += 500) batches.push(oids.slice(i, i + 500));
-        let done = 0;
-        await pool(batches, 4, async (b) => {
-          const r = await api(deps, `${L.url}/queryAttachments`, { objectIds: b.join(","), returnMetadata: "false" });
-          for (const g of r.attachmentGroups || []) if ((g.attachmentInfos || []).length) withPhotos.add(g.parentObjectId);
-          done += b.length; onStatus(`${L.title}: checking images ${done.toLocaleString()} / ${total.toLocaleString()}`, true);
-        });
+        // a photo counts if it is attached, or linked in an image_url_* field ("(hosted)" pass-through layers
+        // have no attachments; their photos are links shown as popup images)
+        const urlFields = L.fields.filter((x) => /^image_url/i.test(x.name) && x.type === "esriFieldTypeString").map((x) => x.name);
+        if (!L.hasAttachments && !urlFields.length) { row.checks.images = { applies: false }; continue; }
+        const withPhotos = new Set();
+        if (urlFields.length) {
+          onStatus(`${L.title}: checking image links…`);
+          const where = urlFields.map((n) => `(${n} IS NOT NULL AND ${n} <> '')`).join(" OR ");
+          for (const o of (await api(deps, `${L.url}/query`, { where, returnIdsOnly: "true" })).objectIds || []) withPhotos.add(o);
+        }
+        if (L.hasAttachments) {
+          const batches = [], todo = oids.filter((o) => !withPhotos.has(o));
+          for (let i = 0; i < todo.length; i += 500) batches.push(todo.slice(i, i + 500));
+          let done = 0;
+          await pool(batches, 4, async (b) => {
+            const r = await api(deps, `${L.url}/queryAttachments`, { objectIds: b.join(","), returnMetadata: "false" });
+            for (const g of r.attachmentGroups || []) if ((g.attachmentInfos || []).length) withPhotos.add(g.parentObjectId);
+            done += b.length; onStatus(`${L.title}: checking images ${done.toLocaleString()} / ${todo.length.toLocaleString()}`, true);
+          });
+        }
         const missing = oids.filter((o) => !withPhotos.has(o));
-        row.checks.images = { applies: true, present: total - missing.length, missing };
+        row.checks.images = { applies: true, present: total - missing.length, missing, linkFields: urlFields };
         continue;
       }
       // only check what the client is shown: a field hidden from the web map's popup is not part of the deliverable
