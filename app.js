@@ -1,7 +1,7 @@
-import { CONFIG } from "./config.js?v=20261103203621";
-import { initReportTab, setReportMaps } from "./report-ui.js?v=20261103203621";
-import { initCompletenessTab, setCompletenessMaps } from "./completeness.js?v=20261103203621";
-import { initExportTab } from "./export.js?v=20261103203621";
+import { CONFIG } from "./config.js?v=20261216115024";
+import { initReportTab, setReportMaps } from "./report-ui.js?v=20261216115024";
+import { initCompletenessTab, setCompletenessMaps } from "./completeness.js?v=20261216115024";
+import { initExportTab } from "./export.js?v=20261216115024";
 
 const $ = (id) => document.getElementById(id);
 // One map at a time across the tabs: whichever tab loads a map announces it ("prow:map-loaded") and the other

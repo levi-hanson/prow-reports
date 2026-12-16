@@ -251,7 +251,12 @@ export async function fetchFeatures(deps, layer, onPage) {
         await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
       }
       if (res.error) throw new Error(`${layer.title}: ${res.error.message}`);
-      out.push(...(res.features || []).filter((f) => f.geometry));
+      // a multipoint (SSF_FinalExport curb ramps / barriers) is drawn and placed as its first point
+      for (const f of res.features || []) {
+        const g = f.geometry;
+        if (g && g.points) { if (!g.points.length) continue; f.geometry = { x: g.points[0][0], y: g.points[0][1], spatialReference: g.spatialReference }; }
+        if (f.geometry) out.push(f);
+      }
       done += (res.features || []).length; onPage && onPage(done, count);
     }
   };

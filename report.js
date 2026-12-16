@@ -9,7 +9,7 @@
 //   renderInset(deps, data, slot, inset, W, H)         -> canvas (for the spot pickers and the PDF)
 //   buildFullReport(deps, data, input, onStatus)       -> ArrayBuffer (PDF)
 
-import { DEFAULTS, resolveLayers, fetchFeatures, combinedExtent, renderBasemap, renderMapImage, rampColor, css, niceRound, fmtNum, layerKey } from "./renderer.js?v=20261103203621";
+import { DEFAULTS, resolveLayers, fetchFeatures, combinedExtent, renderBasemap, renderMapImage, rampColor, css, niceRound, fmtNum, layerKey } from "./renderer.js?v=20261216115024";
 
 // ---------------------------------------------------------------- design tokens (measured from the 2026 Bangor report)
 const PW = 612, PH = 792, ML = 54, CW = 504;            // letter portrait, left margin, content width (pt)
@@ -420,8 +420,19 @@ export const TEXT_EXAMPLES = {
 // slabLengthFt below does the same with the ArcGIS polygon (travel = previous → next slab on the path).
 // Checked on Irvine (657k slabs): -0.34% total, per-slab median error 0.31%, 99% of slabs within 1%.
 const num0 = (v) => { if (v === null || v === undefined || String(v).trim() === "") return NaN; const n = Number(v); return Number.isFinite(n) ? n : NaN; };
+// raw field names behind those aliases: a layer exported without aliases (e.g. SSF_FinalExport, where every
+// alias is just the field name) is still found by its field names
+const RAW_NAMES = {
+  "DCS Score": "DCS_SCORE", "RAI Score": "RAI_SCORE", "Vertical Offset (IN.)": "VERT_OFFSET", "Running Slope (%)": "RUN_SLOPE",
+  "Cross Slope (%)": "X_SLOPE", "Crosswalk Signal Type": "CROSSWALK_TYPE", "Ticket Key": "ticket_key", "Ticket ID": "ticket_id",
+  "Segment Index": "segment_idx", "Travel Path Width (IN.)": "TRAVEL_PATH_WIDTH",
+  "Right Ramp Cross Slope (%)": "R_RAMP_X_SLOPE", "Left Ramp Cross Slope (%)": "L_RAMP_X_SLOPE", "Center Ramp Cross Slope (%)": "C_RAMP_X_SLOPE",
+  "Right Ramp Running Slope (%)": "R_RAMP_RUN_SLOPE", "Left Ramp Running Slope (%)": "L_RAMP_RUN_SLOPE", "Center Ramp Running Slope (%)": "C_RAMP_RUN_SLOPE",
+  "Right Ramp Width (IN.)": "R_RAMP_WIDTH", "Left Ramp Width (IN.)": "L_RAMP_WIDTH", "Center Ramp Width (IN.)": "C_RAMP_WIDTH",
+  "Turning Space Cross Slope (%)": "TS_X_SLOPE", "Turning Space Running Slope (%)": "TS_RUN_SLOPE",
+};
 const fieldBy = (L, ...names) => {
-  const want = names.map((n) => n.toLowerCase());
+  const want = names.flatMap((n) => (RAW_NAMES[n] ? [n, RAW_NAMES[n]] : [n])).map((n) => n.toLowerCase());
   const f = L.fields.find((x) => want.includes(String(x.alias || "").toLowerCase()) || want.includes(x.name.toLowerCase()));
   return f ? f.name : null;
 };
